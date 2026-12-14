@@ -15,7 +15,7 @@ and turns them into a personal study plan, with an AI model that runs on your ow
 
 **Graduation project · B.Sc. Computer Science · Department of Computer Science and Information Systems · AlMaarefa University**
 
-🌐 **Live demo:** [`loui9111.github.io/spgp-prototype/spgp.html`](https://loui9111.github.io/spgp-prototype/spgp.html)
+🌐 **Live demo:** [`spgp-project.github.io/TAQADDUMI-SPGP/spgp.html`](https://spgp-project.github.io/TAQADDUMI-SPGP/spgp.html)
 
 [Try it](#-try-it) · [Install](#2-install-ollama-and-a-model) · [Demo accounts](#demo-accounts-fictional-people-real-course-codes) · [Troubleshooting](#-troubleshooting) · [Team](#-team)
 
@@ -64,7 +64,7 @@ served by Ollama. Graduation project, Computer Science, AlMaarefa University.
 
 ## 🚀 Try it
 
-**Online, nothing to install:** open the [live demo](https://loui9111.github.io/spgp-prototype/spgp.html)
+**Online, nothing to install:** open the [live demo](https://spgp-project.github.io/TAQADDUMI-SPGP/spgp.html)
 and sign in with one of the [demo accounts](#demo-accounts-fictional-people-real-course-codes)
 (for example `abdulaziz` / `student123`). Predictions, risk factors, the gradebook and the
 registrar tools all work in the browser. Without Ollama, study plans and chat answers come from the
@@ -117,6 +117,8 @@ Ollama's own note asks for at least 8 GB of RAM for 7B models and 16 GB for 13B 
 On Windows use `npm.cmd` instead of `npm` (PowerShell blocks the `npm.ps1` script by default).
 
 ```bash
+git clone https://github.com/Spgp-project/TAQADDUMI-SPGP.git
+cd TAQADDUMI-SPGP
 npm install
 npm run dev        # development server at http://localhost:5173 (reloads on save)
 npm run build      # dist/index.html: one self-contained file, open it by double-click
