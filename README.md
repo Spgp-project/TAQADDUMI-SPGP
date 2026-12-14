@@ -1,6 +1,6 @@
 <div align="center">
 
-# Taqaddumi
+# TAQADDUMI
 
 ### AI Student Performance and Grade Prediction (SPGP)
 
