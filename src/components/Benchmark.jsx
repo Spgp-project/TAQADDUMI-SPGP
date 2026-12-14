@@ -25,7 +25,7 @@ export default function Benchmark({ samples }) {
   function asText() {
     const s = result.summary;
     const lines = [
-      `Taqaddumi model benchmark — ${s.when}`,
+      `TAQADDUMI (SPGP) model benchmark — ${s.when}`,
       `Model: ${s.model} · runs: ${s.runs} · valid JSON: ${s.validJson} · malformed JSON: ${s.malformedJson} · unreachable: ${s.unreachable}`,
       `Latency (s): median ${f(s.medianLatencyS)} · min ${f(s.minLatencyS)} · max ${f(s.maxLatencyS)} · first-run load ${f(s.firstRunLoadS)}`,
       `Generation speed: median ${f(s.medianTokensPerS)} tokens/s`,

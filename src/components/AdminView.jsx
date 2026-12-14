@@ -68,7 +68,7 @@ function Diagnostics({ accounts, courseConfigs, onLlmChange }) {
     <div className="stack">
       <section className="card settings">
         <h3>About this copy</h3>
-        <p className="small">Taqaddumi version <span className="mono">{APP_VERSION}</span> · built <span className="mono">{BUILD_TIME}</span> · log level and entries are in the system log below.</p>
+        <p className="small">TAQADDUMI (SPGP) version <span className="mono">{APP_VERSION}</span> · built <span className="mono">{BUILD_TIME}</span> · log level and entries are in the system log below.</p>
         <p className="muted small">{navigator.userAgent}</p>
         <table style={{ marginTop: 8 }}>
           <thead><tr><th>Stored on this device</th><th className="num">Size</th></tr></thead>

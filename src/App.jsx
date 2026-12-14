@@ -205,7 +205,7 @@ export default function App() {
   return (
     <div className="shell">
       <header className="topbar">
-        <div className="brand"><span className="logo">T</span>Taqaddumi</div>
+        <div className="brand"><span className="logo" aria-hidden="true"><svg viewBox="0 0 64 64" width="22" height="22"><circle cx="32" cy="32" r="21" fill="none" stroke="#0d1220" strokeOpacity=".25" strokeWidth="5"/><path d="M32 11 A21 21 0 1 1 11 32" fill="none" stroke="#0d1220" strokeWidth="5" strokeLinecap="round"/><path d="M22 41 L29 33 L34 37 L42 26" fill="none" stroke="#0d1220" strokeWidth="4.5" strokeLinecap="round" strokeLinejoin="round"/><path d="M36 25 L42.5 25.5 L42 32" fill="none" stroke="#0d1220" strokeWidth="4.5" strokeLinecap="round" strokeLinejoin="round"/></svg></span>TAQADDUMI (SPGP)</div>
         {user && <span className="user-chip"><span className="avatar">{initials(user.name)}</span><span>{user.name} <span className="role-tag">· {user.role === "admin" ? "registrar" : user.role}{user.program ? ` · ${user.program}` : ""}</span></span></span>}
         <span className="spacer" />
         <button className={`status ${status.state}`} onClick={check} title="Click to check Ollama again">
