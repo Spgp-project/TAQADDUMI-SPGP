@@ -17,7 +17,7 @@ and turns them into a personal study plan, with an AI model that runs on your ow
 
 **Graduation project · B.Sc. Computer Science · Department of Computer Science and Information Systems · AlMaarefa University**
 
-🌐 **Live demo:** [`spgp-project.github.io/TAQADDUMI-SPGP/spgp.html`](https://spgp-project.github.io/TAQADDUMI-SPGP/spgp.html)
+🌐 **Live demo:** [`spgp-project.github.io/TAQADDUMI-SPGP`](https://spgp-project.github.io/TAQADDUMI-SPGP/)
 
 [Try it](#-try-it) · [Install](#2-install-ollama-and-a-model) · [Demo accounts](#demo-accounts-fictional-people-real-course-codes) · [Troubleshooting](#-troubleshooting) · [Team](#-team)
 
@@ -66,7 +66,7 @@ served by Ollama. Graduation project, Computer Science, AlMaarefa University.
 
 ## 🚀 Try it
 
-**Online, nothing to install:** open the [live demo](https://spgp-project.github.io/TAQADDUMI-SPGP/spgp.html)
+**Online, nothing to install:** open the [live demo](https://spgp-project.github.io/TAQADDUMI-SPGP/)
 and sign in with one of the [demo accounts](#demo-accounts-fictional-people-real-course-codes)
 (for example `abdulaziz` / `student123`). Predictions, risk factors, the gradebook and the
 registrar tools all work in the browser. Without Ollama, study plans and chat answers come from the
@@ -77,7 +77,11 @@ step 3). The demo page, or a copy you build yourself, then uses the model on you
 student data never leaves it.
 
 **Offline:** `npm run build` produces `dist/index.html`, a single file that opens by
-double-click. `spgp.html` in this repository is that file, built from version 1.0.0.
+double-click. `spgp.html` in this repository is a copy of that file for download.
+
+**Publishing:** every push to `main` runs `.github/workflows/pages.yml`, which installs,
+runs the unit tests, builds the single file and publishes it to GitHub Pages (at the site root
+and at `/spgp.html`). If the tests fail, the site is not updated.
 
 ---
 
@@ -242,9 +246,10 @@ Use `npm.cmd` (and `npx.cmd`) instead.
 The demo data is saved in the browser. Sign in as the registrar and use **Reset demo data**,
 or clear the site's storage.
 
-**The root of the GitHub Pages site is blank**
-`index.html` at the repository root is the development entry point and only works under
-`npm run dev`. Open `spgp.html` instead.
+**The online demo shows an old version**
+Check the latest "Deploy to GitHub Pages" run in the repository's **Actions** tab, then
+hard-refresh the page (Ctrl + Shift + R). Pages must use **GitHub Actions** as its source
+(Settings → Pages).
 
 ---
 
