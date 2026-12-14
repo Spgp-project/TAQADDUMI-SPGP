@@ -1,5 +1,7 @@
 <div align="center">
 
+<img src="assets/logo.svg" alt="TAQADDUMI logo" width="96" height="96">
+
 # TAQADDUMI
 
 ### AI Student Performance and Grade Prediction (SPGP)
