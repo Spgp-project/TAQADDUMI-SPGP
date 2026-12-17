@@ -1,8 +1,35 @@
-import React from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { absenceSets, standingSets, outputSets, OUTPUT_ORDER } from "../rules/fuzzy.js";
 import { catColor } from "./ui.jsx";
+import { log } from "../log.js";
 
 const PAD = { l: 28, r: 6, t: 8, b: 22 };
+
+/**
+ * Width to draw a plot at. The SVG is scaled to fit its box, so on a phone an 860-wide plot
+ * shrinks to about a third and its labels to 3-4 px. When the box is much narrower than the
+ * default drawing width, the plot is drawn at the box's own width instead, so text keeps its
+ * size; wider screens (desktop) keep the default drawing unchanged.
+ */
+function useFitWidth(width) {
+  const box = useRef(null);
+  const [w, setW] = useState(width);
+  useEffect(() => {
+    const el = box.current;
+    if (!el) return undefined;
+    if (typeof ResizeObserver === "undefined") {
+      log.debug("ui", "ResizeObserver is not available; plots keep their default width");
+      return undefined;
+    }
+    const ro = new ResizeObserver((entries) => {
+      const cw = Math.floor(entries[0]?.contentRect.width || 0);
+      setW(cw > 0 && cw < width * 0.8 ? Math.max(240, cw) : width);
+    });
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [width]);
+  return [box, w];
+}
 
 function Axes({ width, height, X, Y }) {
   return (
@@ -30,14 +57,15 @@ const curve = (f, X, Y) => {
 };
 
 /** One input variable: its Gaussian membership curves and, if `x` is given, the crisp input. */
-export function MembershipPlot({ title, sets, colors, x = null, xLabel = "", width = 420, height = 120 }) {
+export function MembershipPlot({ title, sets, colors, x = null, xLabel = "", width: baseWidth = 420, height = 120 }) {
+  const [box, width] = useFitWidth(baseWidth);
   const { X, Y } = frame(width, height);
   const paths = Object.entries(sets).map(([name, f]) => ({ name, d: curve(f, X, Y), mu: x === null ? null : f(x) }));
   const active = (p) => p.mu === null || p.mu >= 0.005;
   return (
-    <div className="fz-plot">
+    <div className="fz-plot" ref={box}>
       <div className="fz-title">{title}{xLabel && <span className="muted small"> — input {xLabel}</span>}</div>
-      <svg width={width} height={height} viewBox={`0 0 ${width} ${height}`} role="img" aria-label={`${title} membership functions`}>
+      <svg width={width} height={height} viewBox={`0 0 ${width} ${height}`} role="img" aria-label={`${title} membership functions`} style={width !== baseWidth ? { overflow: "visible" } : undefined}>
         <Axes width={width} height={height} X={X} Y={Y} />
         {paths.map((p) => <path key={p.name} d={p.d} fill="none" stroke={colors[p.name]} strokeWidth="2" opacity={active(p) ? 1 : 0.35} />)}
         {x !== null && <line x1={X(x)} y1={Y(1)} x2={X(x)} y2={Y(0)} stroke="var(--text)" strokeDasharray="3 3" />}
@@ -51,7 +79,8 @@ export function MembershipPlot({ title, sets, colors, x = null, xLabel = "", wid
 }
 
 /** Output variable: each Gaussian clipped at its rule strength, their union (shaded) and the centroid. */
-function OutputPlot({ thresholds, strength, score, width = 860, height = 140 }) {
+function OutputPlot({ thresholds, strength, score, width: baseWidth = 860, height = 140 }) {
+  const [box, width] = useFitWidth(baseWidth);
   const { X, Y } = frame(width, height);
   const sets = outputSets(thresholds);
   const union = (v) => Math.max(...OUTPUT_ORDER.map((c) => Math.min(strength[c], sets[c].mf(v))));
@@ -59,14 +88,17 @@ function OutputPlot({ thresholds, strength, score, width = 860, height = 140 }) 
   for (let v = 0; v <= 100; v += 0.5) area += `L${X(v).toFixed(1)},${Y(union(v)).toFixed(1)} `;
   area += `L${X(100)},${Y(0)} Z`;
   return (
-    <div className="fz-plot">
+    <div className="fz-plot" ref={box}>
       <div className="fz-title">Output: performance <span className="muted small">— each set clipped at its strength, union shaded, centroid = score</span></div>
-      <svg width={width} height={height} viewBox={`0 0 ${width} ${height}`} role="img" aria-label="Output sets and centroid">
+      <svg width={width} height={height} viewBox={`0 0 ${width} ${height}`} role="img" aria-label="Output sets and centroid" style={width !== baseWidth ? { overflow: "visible" } : undefined}>
         <Axes width={width} height={height} X={X} Y={Y} />
         {OUTPUT_ORDER.map((c) => <path key={c} d={curve(sets[c].mf, X, Y)} fill="none" stroke={catColor(c)} strokeWidth="1.5" strokeDasharray="4 3" opacity="0.6" />)}
         <path d={area} fill="var(--blue)" opacity="0.28" stroke="var(--blue)" strokeWidth="1.5" />
         <line x1={X(score)} y1={Y(1)} x2={X(score)} y2={Y(0)} stroke="var(--text)" strokeWidth="2" />
-        <text x={X(score) + 5} y={Y(0.92)} fontSize="11" fill="var(--text)">score {score}</text>
+        {/* on a narrow (phone) drawing, a high score's label goes left of the line so it stays inside the plot */}
+        {width !== baseWidth && X(score) > width - 64
+          ? <text x={X(score) - 5} y={Y(0.92)} fontSize="11" fill="var(--text)" textAnchor="end">score {score}</text>
+          : <text x={X(score) + 5} y={Y(0.92)} fontSize="11" fill="var(--text)">score {score}</text>}
       </svg>
       <div className="fz-legend">
         {OUTPUT_ORDER.map((c) => <span key={c} style={{ color: catColor(c) }}>┅ {c} (centre {Math.round(sets[c].centre * 10) / 10})</span>)}

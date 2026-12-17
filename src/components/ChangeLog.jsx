@@ -32,7 +32,7 @@ export default function ChangeLog({ entries, showCourse = false, title = "Change
         </div>
       </div>
       <div style={{ overflowX: "auto" }}>
-        <table>
+        <table className="history-table">
           <thead><tr><th>When</th><th>By</th>{showCourse && <th>Course</th>}<th>Student</th><th>Change</th><th>Reason</th></tr></thead>
           <tbody>
             {list.slice(0, 500).map((e, i) => (

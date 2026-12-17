@@ -87,7 +87,7 @@ export default function InstructorView({ user, accounts, courseConfigs, audit, o
     <div className="main">
       <div className="section-title">
         <div><h2>{course.code} {course.name}</h2><p className="muted small">{roster.length} students · level {course.level} · {config.items.map((i) => `${i.name} ${i.max}`).join(" · ")}</p></div>
-        <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
+        <div className="course-picker">
           <label className="toggle"><input type="checkbox" checked={showNames} onChange={(e) => setShowNames(e.target.checked)} />Show names</label>
           <select value={courseCode} onChange={(e) => { const v = e.target.value; guard(() => { setCourseCode(v); setFilter("all"); setFocusId(null); }); }} aria-label="Course">
             {taught.map((c) => <option key={c} value={c}>{c} · {COURSE_BY_CODE[c].name}</option>)}
@@ -119,7 +119,7 @@ export default function InstructorView({ user, accounts, courseConfigs, audit, o
             <span className="muted small" style={{ marginLeft: "auto" }}>Click a student for the full breakdown.</span>
           </div>
           <div className="card" style={{ padding: 0, overflowX: "auto" }}>
-            <table>
+            <table className="roster sticky-first">
               <thead><tr><th>Student</th><th>ID</th><th>Predicted</th><th>Score</th><th>Certainty</th><th>Attendance</th>{config.items.map((i) => <th key={i.id} className="num">{i.name}<div className="muted" style={{ fontWeight: 400 }}>/ {i.max}</div></th>)}<th>Risk factors</th></tr></thead>
               <tbody>
                 {shown.map((s) => {

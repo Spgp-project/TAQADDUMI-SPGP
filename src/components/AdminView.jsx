@@ -1,11 +1,11 @@
-import React, { useMemo, useState } from "react";
+import React, { useMemo, useRef, useState } from "react";
 import { COURSE_BY_CODE, ASSESSED_COURSES, courseName } from "../data/courses.js";
 import { validateNewAccount, EMAIL_RE, USERNAME_RE } from "../data/accounts.js";
 import { stageEdits, formatRaw, formatAttendance } from "../data/grades.js";
 import { benchmarkSamples } from "../data/predictions.js";
 import { APP_VERSION, BUILD_TIME, STORAGE_KEYS } from "../config.js";
 import { log } from "../log.js";
-import { Tabs } from "./ui.jsx";
+import { Tabs, revealOnNarrow } from "./ui.jsx";
 import ChangeLog from "./ChangeLog.jsx";
 import LogViewer from "./LogViewer.jsx";
 import ModelSettings from "./ModelSettings.jsx";
@@ -92,6 +92,7 @@ function Accounts({ me, accounts, courseConfigs, update, onReset, onGradeChanges
   const [selectedId, setSelectedId] = useState(null);
   const [creating, setCreating] = useState(false);
   const [flash, setFlash] = useState(null);
+  const detailRef = useRef(null);
   const note = (msg, err = false) => { setFlash({ msg, err }); setTimeout(() => setFlash(null), 3500); };
 
   const shown = useMemo(() => accounts.filter((u) => (roleFilter === "all" || u.role === roleFilter) && (!search || [u.id, u.username, u.email, u.name].some((f) => f.toLowerCase().includes(search.toLowerCase())))), [accounts, roleFilter, search]);
@@ -108,23 +109,23 @@ function Accounts({ me, accounts, courseConfigs, update, onReset, onGradeChanges
         <div><h2>Accounts</h2><p className="muted small">{counts.student || 0} students · {counts.instructor || 0} instructors · {counts.admin || 0} admin{counts.admin === 1 ? "" : "s"}. In production this directory comes from the student records system; here it is stored on this device.</p></div>
         <div style={{ display: "flex", gap: 8 }}>
           <button className="btn ghost sm" onClick={() => { if (confirm("Reset all accounts and marks to the demo seed? Changes made on this device are lost (the change history is kept).")) { onReset(); setSelectedId(null); note("Accounts reset to the seed."); } }}>Reset accounts</button>
-          <button className="btn primary" onClick={() => { setCreating(true); setSelectedId(null); }}>+ New account</button>
+          <button className="btn primary" onClick={() => { setCreating(true); setSelectedId(null); revealOnNarrow(detailRef.current); }}>+ New account</button>
         </div>
       </div>
       {flash && <div className={flash.err ? "form-error" : "ok"} style={{ marginBottom: 12 }}>{flash.msg}</div>}
 
-      <div className="cols" style={{ gridTemplateColumns: "1fr 460px", marginTop: 8 }}>
+      <div className="cols admin-cols">
         <div>
           <div className="filters" style={{ margin: "0 0 12px" }}>
             {["all", "student", "instructor", "admin"].map((r) => <button key={r} className={`f ${roleFilter === r ? "on" : ""}`} onClick={() => setRoleFilter(r)}>{r === "all" ? `All (${accounts.length})` : `${r}s (${counts[r] || 0})`}</button>)}
             <input placeholder="Search name, ID, username, email…" value={search} onChange={(e) => setSearch(e.target.value)} style={{ marginLeft: "auto", minWidth: 240 }} />
           </div>
           <div className="card" style={{ padding: 0, overflowX: "auto" }}>
-            <table>
+            <table className="accounts-table">
               <thead><tr><th>Name</th><th>Role</th><th>ID</th><th>Username</th><th>Courses</th><th>Status</th></tr></thead>
               <tbody>
                 {shown.map((u) => (
-                  <tr key={u.id} className="clickable" onClick={() => { setSelectedId(u.id); setCreating(false); }} style={{ background: u.id === selectedId ? "var(--surface-2)" : undefined, opacity: u.active ? 1 : 0.55 }}>
+                  <tr key={u.id} className="clickable" onClick={() => { setSelectedId(u.id); setCreating(false); revealOnNarrow(detailRef.current); }} style={{ background: u.id === selectedId ? "var(--surface-2)" : undefined, opacity: u.active ? 1 : 0.55 }}>
                     <td>{u.name}<div className="muted mono">{u.email}</div></td><td className="small" style={{ textTransform: "capitalize" }}>{u.role}</td><td className="mono">{u.id}</td><td className="mono">{u.username}</td>
                     <td className="small">{u.role === "student" ? Object.keys(u.enrollments || {}).join(", ") || <span className="muted">none</span> : u.role === "instructor" ? (u.teaching || []).join(", ") || <span className="muted">none</span> : "—"}</td>
                     <td className="small">{u.active ? <span className="ok">active</span> : <span className="warn">deactivated</span>}</td>
@@ -135,7 +136,7 @@ function Accounts({ me, accounts, courseConfigs, update, onReset, onGradeChanges
             </table>
           </div>
         </div>
-        <div>
+        <div ref={detailRef} className="reveal-target">
           {creating && <NewAccount accounts={accounts} onCancel={() => setCreating(false)} note={note}
             onCreate={(u) => { update([...accounts, u]); log.info("accounts", `Account created (${u.role})`, { account: u.id, by: me.id }); setCreating(false); setSelectedId(u.id); note(`Created ${u.name}.`); }} />}
           {selected && !creating && <AccountDetail key={selected.id} user={selected} me={me} accounts={accounts} courseConfigs={courseConfigs} patch={patch} note={note} onClose={() => setSelectedId(null)}

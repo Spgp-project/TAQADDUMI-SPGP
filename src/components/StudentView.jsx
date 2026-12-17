@@ -1,9 +1,9 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { COURSE_BY_CODE } from "../data/courses.js";
 import { predictEnrollment, hasAnyMark } from "../data/predictions.js";
 import { getRecommendation, buildStudentChatContext } from "../llm/client.js";
 import { DEMO_WEEK } from "../config.js";
-import { Tag, catColor, SourceMeta, DebugPanel } from "./ui.jsx";
+import { Tag, catColor, SourceMeta, DebugPanel, revealOnNarrow } from "./ui.jsx";
 import CourseBreakdown from "./CourseBreakdown.jsx";
 import ChatPanel from "./ChatPanel.jsx";
 import FuzzyPanel from "./FuzzyPanel.jsx";
@@ -23,6 +23,7 @@ export default function StudentView({ user, courseConfigs }) {
   const [loading, setLoading] = useState(false);
   const [showJson, setShowJson] = useState(false);
   const [showDebug, setShowDebug] = useState(false);
+  const detailRef = useRef(null);
   const row = rows.find((r) => r.code === selected);
   const p = row?.prediction;
 
@@ -72,7 +73,7 @@ export default function StudentView({ user, courseConfigs }) {
       <div className="cols">
         <div className="course-list">
           {rows.map((r) => (
-            <button key={r.code} className={`course ${r.code === selected ? "active" : ""}`} style={{ borderLeftColor: r.prediction ? catColor(r.prediction.category) : "var(--line)" }} onClick={() => setSelected(r.code)}>
+            <button key={r.code} className={`course ${r.code === selected ? "active" : ""}`} style={{ borderLeftColor: r.prediction ? catColor(r.prediction.category) : "var(--line)" }} onClick={() => { setSelected(r.code); revealOnNarrow(detailRef.current); }}>
               <div className="row"><span className="code">{r.code} · {r.course.credits} cr</span>{r.prediction ? <Tag category={r.prediction.category} /> : <span className={r.noMarks ? "muted small" : "warn"}>{r.noMarks ? "no marks yet" : "no prediction"}</span>}</div>
               <div style={{ fontWeight: 600, marginTop: 2 }}>{r.course.name}</div>
               {r.prediction && <div className="muted small">score {r.prediction.score} · {r.prediction.riskFactors.length} risk factor{r.prediction.riskFactors.length === 1 ? "" : "s"}</div>}
@@ -87,7 +88,7 @@ export default function StudentView({ user, courseConfigs }) {
           )}
         </div>
 
-        <div>
+        <div ref={detailRef} className="reveal-target">
           <section className="card">
             <div className="section-title">
               <div><h3>{row.course.code} {row.course.name}</h3><span className="muted small">level {row.course.level} · {row.course.credits} credit hours</span></div>

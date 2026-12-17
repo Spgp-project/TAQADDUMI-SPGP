@@ -214,8 +214,8 @@ export default function App() {
           {status.state === "ok" && (status.hasModel ? `Ollama: ${status.model}${status.params ? ` (${status.params})` : ""}` : `Ollama up, model "${status.model}" not installed`)}
           {status.state === "bad" && "Ollama offline: fuzzy-engine text only"}
         </button>
-        {user && <button className="btn ghost sm" onClick={() => setShowPw(true)}>Change password</button>}
-        {user && <button className="btn ghost sm" onClick={logout}>Sign out</button>}
+        {user && <button className="btn ghost sm topbar-pw" onClick={() => setShowPw(true)}>Change password</button>}
+        {user && <button className="btn ghost sm topbar-out" onClick={logout}>Sign out</button>}
       </header>
       {!user ? <Login onLogin={login} />
         : user.role === "student" ? <StudentView user={user} courseConfigs={courseConfigs} />

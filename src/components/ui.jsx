@@ -1,7 +1,25 @@
 import React from "react";
 import { CATEGORY_COLORS } from "../config.js";
+import { log } from "../log.js";
 
 export const catColor = (c) => CATEGORY_COLORS[c] || "#94a0b8";
+
+/**
+ * Phones show the list and its detail panel in one column, so the panel for the item just
+ * tapped opens below the list, out of sight, and the tap seems to do nothing. This scrolls
+ * the panel into view; on wider screens (side-by-side layout) it does nothing.
+ */
+export function revealOnNarrow(el) {
+  if (!el || typeof window === "undefined" || !window.matchMedia?.("(max-width: 900px)").matches) return;
+  const smooth = !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  requestAnimationFrame(() => {
+    try {
+      el.scrollIntoView({ behavior: smooth ? "smooth" : "auto", block: "start" });
+    } catch (e) {
+      log.warn("ui", "Could not scroll the opened panel into view", { error: e });
+    }
+  });
+}
 
 export function Tag({ category }) {
   return <span className="tag" style={{ background: catColor(category) }}>{category}</span>;
