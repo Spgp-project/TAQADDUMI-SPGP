@@ -1,6 +1,7 @@
 import React from "react";
 import { log } from "../log.js";
 import { STORAGE_KEYS } from "../config.js";
+import { openedThroughServer } from "../data/serverStore.js";
 
 // Catches any crash inside the interface, writes it to the log with the
 // component stack, and offers recovery instead of a blank page.
@@ -41,7 +42,8 @@ export default class ErrorBoundary extends React.Component {
             <button className="btn primary" onClick={() => log.download()}>Download log</button>
             <button className="btn" onClick={() => this.setState({ error: null })}>Try again</button>
             <button className="btn" onClick={() => location.reload()}>Reload page</button>
-            <button className="btn ghost" onClick={this.resetData}>Reset demo data</button>
+            {/* With the server the data is in MySQL: clearing this browser would repair nothing. */}
+            {!openedThroughServer() && <button className="btn ghost" onClick={this.resetData}>Reset demo data</button>}
           </div>
         </div>
       </div>

@@ -21,7 +21,8 @@ export default function Gradebook({ course, config, roster, showNames, onSave, o
   const [reason, setReason] = useState("");
   const [q, setQ] = useState("");
   const [bulk, setBulk] = useState(null); // { itemId, op, amount, reason }
-  const [flash, setFlash] = useState(null);
+  const [flash, setFlash] = useState(null); // text, or { error }
+  const [busy, setBusy] = useState(false);
   const tableRef = useRef(null);
 
   useEffect(() => { setDraft({}); setReason(""); setBulk(null); }, [course, items]);
@@ -77,12 +78,15 @@ export default function Gradebook({ course, config, roster, showNames, onSave, o
     tableRef.current?.querySelector(`input[data-r="${to[0]}"][data-c="${to[1]}"]`)?.focus();
   }
 
-  function save() {
-    if (!staged.changes.length || staged.invalid) return;
-    const n = onSave(staged.changes, reason.trim());
+  async function save() {
+    if (!staged.changes.length || staged.invalid || busy) return;
+    setBusy(true);
+    const r = await onSave(staged.changes, reason.trim());
+    setBusy(false);
+    if (r.error) return setFlash({ error: `Not saved: ${r.error} What you typed is still in the table.` });
     setDraft({});
     setReason("");
-    setFlash(`Saved ${n} change${n === 1 ? "" : "s"}. Predictions and the change history are updated.`);
+    setFlash(`Saved ${r.changed} change${r.changed === 1 ? "" : "s"}. Predictions and the change history are updated.`);
     setTimeout(() => setFlash(null), 4000);
   }
   function discard() {
@@ -114,12 +118,15 @@ export default function Gradebook({ course, config, roster, showNames, onSave, o
   const unmarked = bulkItem ? roster.filter((r) => r.enrollment.marks?.[bulkItem.id] === null || r.enrollment.marks?.[bulkItem.id] === undefined).length : 0;
   const atBound = adjustments.filter((a) => a.newPct === 100 || a.newPct === 0).length;
   const bulkNote = bulk ? (bulk.op === "add" ? `${Number(bulk.amount) >= 0 ? "+" : ""}${bulk.amount} marks` : `×${bulk.amount}`) : "";
-  function applyBulk() {
-    if (!adjustments.length || dirty) return;
+  async function applyBulk() {
+    if (!adjustments.length || dirty || busy) return;
     if (!confirm(`Apply ${bulkNote} to ${bulkItem.name} for ${adjustments.length} student${adjustments.length === 1 ? "" : "s"}?`)) return;
-    const n = onBulk(bulkItem.id, adjustments, (bulk.reason || "").trim(), bulkNote);
+    setBusy(true);
+    const r = await onBulk(bulkItem.id, adjustments, (bulk.reason || "").trim(), bulkNote);
+    setBusy(false);
+    if (r.error) return setFlash({ error: `Not saved: ${r.error}` });
     setBulk(null);
-    setFlash(`Bulk adjustment applied: ${n} mark${n === 1 ? "" : "s"} changed.`);
+    setFlash(`Bulk adjustment applied: ${r.changed} mark${r.changed === 1 ? "" : "s"} changed.`);
     setTimeout(() => setFlash(null), 4000);
   }
 
@@ -136,7 +143,7 @@ export default function Gradebook({ course, config, roster, showNames, onSave, o
           <button className="btn ghost sm" onClick={downloadCsv}>Download CSV</button>
         </div>
       </div>
-      {flash && <div className="ok" style={{ marginBottom: 10 }}>{flash}</div>}
+      {flash && <div className={flash.error ? "form-error" : "ok"} role="status" style={{ marginBottom: 10 }}>{flash.error || flash}</div>}
 
       {bulk && (
         <section className="card bulk">
@@ -165,7 +172,7 @@ export default function Gradebook({ course, config, roster, showNames, onSave, o
             </div>
           )}
           <div className="actions">
-            <button className="btn primary" disabled={!adjustments.length || dirty} onClick={applyBulk}>Apply to {adjustments.length} student{adjustments.length === 1 ? "" : "s"}</button>
+            <button className="btn primary" disabled={!adjustments.length || dirty || busy} onClick={applyBulk}>Apply to {adjustments.length} student{adjustments.length === 1 ? "" : "s"}</button>
             <button className="btn" onClick={() => setBulk(null)}>Cancel</button>
             {dirty && <span className="warn">Save or discard your edits in the table first.</span>}
           </div>
@@ -233,7 +240,7 @@ export default function Gradebook({ course, config, roster, showNames, onSave, o
             {staged.invalid > 0 && <span className="warn"> · {staged.invalid} invalid cell{staged.invalid === 1 ? "" : "s"} (hover for the reason)</span>}
           </span>
           <input placeholder="Reason (optional), e.g. re-marked question 3" value={reason} onChange={(e) => setReason(e.target.value)} disabled={!staged.changes.length} />
-          <button className="btn primary" disabled={!staged.changes.length || staged.invalid > 0} onClick={save}>Save changes</button>
+          <button className="btn primary" disabled={!staged.changes.length || staged.invalid > 0 || busy} onClick={save}>Save changes</button>
           <button className="btn" disabled={!dirty} onClick={discard}>Discard</button>
         </div>
       </div>

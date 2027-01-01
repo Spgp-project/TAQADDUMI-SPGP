@@ -28,6 +28,8 @@ export default function SchemeEditor({ course, config, roster, onSaveScheme, onS
   const [items, setItems] = useState(() => toDraft(config.items));
   const [reason, setReason] = useState("");
   const [thr, setThr] = useState(() => tDraft(config.thresholds));
+  const [failed, setFailed] = useState(null); // { where: "scheme" | "thresholds", error }
+  const [busy, setBusy] = useState(false);
   useEffect(() => { setItems(toDraft(config.items)); setReason(""); }, [course, config.items]);
   useEffect(() => { setThr(tDraft(config.thresholds)); }, [course, config.thresholds]);
 
@@ -63,10 +65,17 @@ export default function SchemeEditor({ course, config, roster, onSaveScheme, onS
     setItems([...items, { id: newItemId(), name, kind, max: String(left > 0 ? left : 5) }]);
   }
 
+  async function run(where, fn) {
+    if (busy) return;
+    setBusy(true);
+    const r = await fn();
+    setBusy(false);
+    setFailed(r?.error ? { where, error: r.error } : null);
+  }
   function save() {
     if (errors.length || !diff.changed) return;
     if (deleted > 0 && !confirm(`Removing ${diff.removed.map((i) => i.name).join(", ")} deletes ${deleted} mark${deleted === 1 ? "" : "s"} already entered. Each deleted mark is kept in the change history. Continue?`)) return;
-    onSaveScheme(norm, reason.trim());
+    run("scheme", () => onSaveScheme(norm, reason.trim()));
   }
 
   const tNum = tNumbers(thr);
@@ -120,8 +129,9 @@ export default function SchemeEditor({ course, config, roster, onSaveScheme, onS
         )}
         <div className="actions">
           <input placeholder="Reason (optional), recorded in the change history" value={reason} onChange={(e) => setReason(e.target.value)} style={{ flex: 1, minWidth: 220 }} disabled={!diff.changed} />
-          <button className="btn primary" disabled={!!errors.length || !diff.changed} onClick={save}>Save grading scheme</button>
+          <button className="btn primary" disabled={!!errors.length || !diff.changed || busy} onClick={save}>Save grading scheme</button>
         </div>
+        {failed?.where === "scheme" && <div className="form-error" role="alert" style={{ marginTop: 10 }}>Not saved: {failed.error}</div>}
       </section>
 
       <section className="card settings">
@@ -144,10 +154,11 @@ export default function SchemeEditor({ course, config, roster, onSaveScheme, onS
           </div>
         )}
         <div className="actions">
-          <button className="btn primary" disabled={!!tErrors.length || !tChanged} onClick={() => onSaveThresholds(tNum)}>Save thresholds</button>
+          <button className="btn primary" disabled={!!tErrors.length || !tChanged || busy} onClick={() => run("thresholds", () => onSaveThresholds(tNum))}>Save thresholds</button>
           <button className="btn" onClick={() => setThr(tDraft(DEFAULT_THRESHOLDS))}>Defaults</button>
           <button className="btn ghost" disabled={!tChanged} onClick={() => setThr(tDraft(config.thresholds))}>Undo edits</button>
         </div>
+        {failed?.where === "thresholds" && <div className="form-error" role="alert" style={{ marginTop: 10 }}>Not saved: {failed.error}</div>}
       </section>
     </div>
   );

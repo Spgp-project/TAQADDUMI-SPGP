@@ -112,13 +112,13 @@ export function DebugPanel({ debug }) {
 }
 
 /** One grade item: bar of the percentage, raw marks "14 / 20", red when below its risk threshold. */
-export function ItemRow({ item, threshold }) {
+export function ItemRow({ item, threshold, emptyText = "not marked yet" }) {
   const pct = item.pct;
   const below = pct !== null && typeof threshold === "number" && pct < threshold;
   return (
     <div className="metrow">
       <span title={item.kind}>{item.name}</span>
-      {pct === null ? <span className="muted small">not marked yet</span> : <Bar value={pct} color={below ? "var(--low)" : "var(--blue)"} />}
+      {pct === null ? <span className="muted small">{emptyText}</span> : <Bar value={pct} color={below ? "var(--low)" : "var(--blue)"} />}
       <span className="mono" style={{ textAlign: "right", color: below ? "var(--low)" : "inherit", whiteSpace: "nowrap" }}>
         {pct === null ? `— / ${item.max}` : `${fmtNum(item.raw)} / ${item.max}`}
       </span>

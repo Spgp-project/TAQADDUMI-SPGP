@@ -12,6 +12,8 @@ import ChangeLog from "./ChangeLog.jsx";
 import ModelSettings from "./ModelSettings.jsx";
 import CourseBreakdown from "./CourseBreakdown.jsx";
 import FuzzyPanel from "./FuzzyPanel.jsx";
+import MoodlePanel from "./MoodlePanel.jsx";
+import PortalImport from "./PortalImport.jsx";
 
 const RANK = { Fail: 0, Low: 1, Moderate: 2, High: 3 };
 
@@ -42,7 +44,7 @@ function StudentDetail({ row, course, config, showNames, onClose, onEdit }) {
   );
 }
 
-export default function InstructorView({ user, accounts, courseConfigs, audit, onGradeChanges, onSaveScheme, onSaveThresholds, onLlmChange }) {
+export default function InstructorView({ user, accounts, courseConfigs, audit, sources, onGradeChanges, onSaveScheme, onSaveThresholds, onLlmChange }) {
   const taught = (user.teaching || []).filter((c) => COURSE_BY_CODE[c] && courseConfigs[c]);
   const [courseCode, setCourseCode] = useState(taught[0] || null);
   const [tab, setTab] = useState("overview");
@@ -78,6 +80,7 @@ export default function InstructorView({ user, accounts, courseConfigs, audit, o
   const tabs = [
     { id: "overview", label: "Overview" },
     { id: "gradebook", label: "Gradebook" },
+    { id: "sources", label: "Moodle & portal" },
     { id: "rules", label: "Grading & rules" },
     { id: "history", label: "Change history", badge: courseAudit.length || null },
     { id: "model", label: "AI model" },
@@ -149,6 +152,13 @@ export default function InstructorView({ user, accounts, courseConfigs, audit, o
         <Gradebook course={courseCode} config={config} roster={roster} showNames={showNames} focusId={focusId} onDirtyChange={setDirty}
           onSave={(changes, reason) => onGradeChanges(courseCode, changes, reason)}
           onBulk={(itemId, adjustments, reason, note) => onGradeChanges(courseCode, adjustments.map((a) => ({ studentId: a.studentId, kind: "mark", itemId, to: a.newPct, type: "bulk", note })), reason)} />
+      )}
+
+      {tab === "sources" && (
+        <div className="stack">
+          <MoodlePanel key={courseCode} course={courseCode} config={config} sources={sources} />
+          <PortalImport sources={sources} allowedCourses={taught} />
+        </div>
       )}
 
       {tab === "rules" && (

@@ -404,3 +404,46 @@ tr.row-dirty td:first-child { box-shadow: inset 3px 0 0 var(--blue); }
      (a collapsed border stays behind and leaves a gap that scrolled text shows through) */
   .sticky-first tr.at-risk td:first-child { border-left: 0; box-shadow: inset 3px 0 0 var(--fail), 1px 0 0 var(--line); }
 }
+
+/* ==== v1.1: database, Moodle, portal and real records ==== */
+.dbstatus { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; padding: 4px 10px; border-radius: 999px; border: 1px solid var(--line); background: var(--bg); }
+.dbstatus .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); flex: none; }
+.dbstatus.ok .dot { background: var(--high); }
+.dbstatus.bad .dot { background: var(--fail); }
+.dbstatus.checking .dot { background: var(--moderate); }
+.banner .btn { flex: none; }
+/* Lost connection: at the bottom edge, so that it is seen wherever the page is scrolled to. */
+.banner.lost { position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; background: #3a1f2a; border-top: 1px solid var(--fail); border-bottom: 0; }
+.real-notice { border-color: var(--blue); }
+.real-notice .btn { margin-top: 6px; }
+.score-note { padding: 8px 12px; border-radius: 8px; border: 1px solid var(--line); border-left: 3px solid var(--blue); background: var(--bg); }
+h4 { font-size: 13px; }
+.preview { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--line); }
+.preview h4 { margin: 10px 0 4px; }
+.preview h4:first-child { margin-top: 0; }
+.preview details ul { margin: 6px 0 0; padding-left: 18px; }
+.table-box { max-height: 460px; overflow: auto; border: 1px solid var(--line); border-radius: 8px; }
+.table-box thead th { position: sticky; top: 0; background: var(--surface); z-index: 1; }
+.table-box select { padding: 4px 8px; }
+.matches { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.file-btn { position: relative; cursor: pointer; display: inline-block; }
+.file-btn input { position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; }
+.file-btn:focus-within { outline: 2px solid var(--blue); outline-offset: 2px; }
+.file-btn.off { opacity: 0.5; }
+.real-records .source p { margin: 0 0 4px; }
+.real-records .source a { overflow-wrap: anywhere; }
+.real-records .two { margin-top: 14px; }
+.real-records > .section-title .btn { flex: none; white-space: nowrap; }
+.measures td.num { white-space: nowrap; }
+.measures td, .measures th, .matrix td, .matrix th { padding: 6px 8px; }
+.matrix tbody th { font-weight: 600; }
+.matrix td.hit { background: rgba(62, 207, 142, 0.16); font-weight: 700; }
+.risk.verdict { border-left-color: var(--moderate); }
+.risk.verdict.good { border-left-color: var(--high); }
+.pager { display: flex; gap: 12px; align-items: center; justify-content: center; margin-top: 12px; }
+@media (max-width: 700px) {
+  .topbar .topbar-records { order: 5; }
+  .topbar .dbstatus { order: 6; }
+  .real-records .section-title { flex-wrap: wrap; }
+  .filters input, .filters select { max-width: 100%; }
+}

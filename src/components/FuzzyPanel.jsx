@@ -56,11 +56,15 @@ const curve = (f, X, Y) => {
   return d;
 };
 
-/** One input variable: its Gaussian membership curves and, if `x` is given, the crisp input. */
-export function MembershipPlot({ title, sets, colors, x = null, xLabel = "", width: baseWidth = 420, height = 120 }) {
+/**
+ * One input variable: its Gaussian membership curves and, if `x` is given, the crisp input.
+ * `degrees` are the engine's own memberships. Without them the legend would be worked out from `x`,
+ * which is rounded to one decimal, and could differ from the fired rules below it by 0.01.
+ */
+export function MembershipPlot({ title, sets, colors, x = null, degrees = null, xLabel = "", width: baseWidth = 420, height = 120 }) {
   const [box, width] = useFitWidth(baseWidth);
   const { X, Y } = frame(width, height);
-  const paths = Object.entries(sets).map(([name, f]) => ({ name, d: curve(f, X, Y), mu: x === null ? null : f(x) }));
+  const paths = Object.entries(sets).map(([name, f]) => ({ name, d: curve(f, X, Y), mu: x === null ? null : degrees?.[name] ?? f(x) }));
   const active = (p) => p.mu === null || p.mu >= 0.005;
   return (
     <div className="fz-plot" ref={box}>
@@ -117,8 +121,8 @@ export default function FuzzyPanel({ prediction, thresholds, open = false }) {
     <details className="card fz" open={open}>
       <summary><strong>How the fuzzy engine decided</strong> <span className="muted small">— Gaussian memberships, fired rules, defuzzified score</span></summary>
       <div className="fz-grid">
-        <MembershipPlot title="Absence" sets={absenceSets(thresholds)} colors={ABS_COLORS} x={fz.absence} xLabel={`${fz.absence}%`} />
-        <MembershipPlot title="Standing (marks so far)" sets={standingSets(thresholds)} colors={ST_COLORS} x={prediction.standing} xLabel={`${prediction.standing}%`} />
+        <MembershipPlot title="Absence" sets={absenceSets(thresholds)} colors={ABS_COLORS} x={fz.absence} degrees={fz.memberships.absence} xLabel={`${fz.absence}%`} />
+        <MembershipPlot title="Standing (marks so far)" sets={standingSets(thresholds)} colors={ST_COLORS} x={prediction.standing} degrees={fz.memberships.standing} xLabel={`${prediction.standing}%`} />
       </div>
       <div className="fz-rules">
         <div className="fz-title">Fired rules (AND = min, OR = max)</div>

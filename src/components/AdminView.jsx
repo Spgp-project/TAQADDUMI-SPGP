@@ -1,6 +1,6 @@
 import React, { useMemo, useRef, useState } from "react";
 import { COURSE_BY_CODE, ASSESSED_COURSES, courseName } from "../data/courses.js";
-import { validateNewAccount, EMAIL_RE, USERNAME_RE } from "../data/accounts.js";
+import { validateNewAccount, validateAccountDetails } from "../data/accounts.js";
 import { stageEdits, formatRaw, formatAttendance } from "../data/grades.js";
 import { benchmarkSamples } from "../data/predictions.js";
 import { APP_VERSION, BUILD_TIME, STORAGE_KEYS } from "../config.js";
@@ -10,6 +10,7 @@ import ChangeLog from "./ChangeLog.jsx";
 import LogViewer from "./LogViewer.jsx";
 import ModelSettings from "./ModelSettings.jsx";
 import Benchmark from "./Benchmark.jsx";
+import PortalImport from "./PortalImport.jsx";
 
 const emptyNew = { role: "student", id: "", username: "", email: "", name: "", program: "B.Sc. Computer Science, level 5", password: "" };
 const LEVELS = [...new Set(ASSESSED_COURSES.map((c) => c.level))].sort((a, b) => a - b);
@@ -27,30 +28,38 @@ function storageReport() {
   return rows.sort((a, b) => b.kb - a.kb);
 }
 
-// Registrar panel: accounts and enrollments, change history of all courses, diagnostics.
-export default function AdminView({ user: me, accounts, courseConfigs, audit, update, onReset, onGradeChanges, onEnroll, onUnenroll, onLlmChange }) {
+// Registrar panel: accounts and enrollments, attendance from the portal, change history of all courses, diagnostics.
+// Every on… function returns a promise of { error?, changed?, id? }.
+export default function AdminView({ user: me, accounts, courseConfigs, audit, sources, onCreateAccount, onUpdateAccount, onReset, onResetAll, onGradeChanges, onEnroll, onUnenroll, onLlmChange }) {
   const [tab, setTab] = useState("accounts");
   const tabs = [
     { id: "accounts", label: "Accounts" },
+    { id: "portal", label: "Portal attendance" },
     { id: "history", label: "Change history", badge: audit.length || null },
     { id: "diagnostics", label: "Diagnostics" },
   ];
   return (
     <div className="main">
       <Tabs tabs={tabs} active={tab} onChange={setTab} />
-      {tab === "accounts" && <Accounts me={me} accounts={accounts} courseConfigs={courseConfigs} update={update} onReset={onReset} onGradeChanges={onGradeChanges} onEnroll={onEnroll} onUnenroll={onUnenroll} />}
+      {tab === "accounts" && <Accounts me={me} accounts={accounts} courseConfigs={courseConfigs} inDatabase={sources.mode === "server"} onCreateAccount={onCreateAccount} onUpdateAccount={onUpdateAccount} onReset={onReset} onGradeChanges={onGradeChanges} onEnroll={onEnroll} onUnenroll={onUnenroll} />}
+      {tab === "portal" && <PortalImport sources={sources} allowedCourses={null} />}
       {tab === "history" && <ChangeLog entries={audit} showCourse title="Change history — all courses" />}
-      {tab === "diagnostics" && <Diagnostics accounts={accounts} courseConfigs={courseConfigs} onLlmChange={onLlmChange} />}
+      {tab === "diagnostics" && <Diagnostics accounts={accounts} courseConfigs={courseConfigs} onLlmChange={onLlmChange} onResetAll={onResetAll} />}
     </div>
   );
 }
 
-function Diagnostics({ accounts, courseConfigs, onLlmChange }) {
+function Diagnostics({ accounts, courseConfigs, onLlmChange, onResetAll }) {
   const samples = useMemo(() => benchmarkSamples(accounts, courseConfigs, 10), [accounts, courseConfigs]);
   const storage = storageReport();
   const totalKb = storage.reduce((a, r) => a + r.kb, 0);
-  function resetAll() {
-    if (!confirm("Reset ALL demo data on this device: accounts, marks, grading schemes, change history and saved chats? The system log and the AI model settings are kept.")) return;
+  const [failed, setFailed] = useState(null);
+  async function resetAll() {
+    if (!confirm(`Reset ALL demo data ${onResetAll ? "in the database" : "on this device"}: accounts, marks, grading schemes, ${onResetAll ? "the matching with Moodle, " : ""}change history and saved chats? The system log and the AI model settings are kept.`)) return;
+    if (onResetAll) {
+      const r = await onResetAll();
+      if (r.error) return setFailed(r.error);
+    }
     try {
       for (const k of Object.values(STORAGE_KEYS)) if (k !== STORAGE_KEYS.llm) localStorage.removeItem(k);
       for (let i = localStorage.length - 1; i >= 0; i--) {
@@ -78,6 +87,7 @@ function Diagnostics({ accounts, courseConfigs, onLlmChange }) {
           </tbody>
         </table>
         <div className="actions"><button className="btn" onClick={resetAll}>Reset all demo data</button></div>
+        {failed && <div className="form-error" role="alert" style={{ marginTop: 10 }}>Not reset: {failed}</div>}
       </section>
       <ModelSettings onLlmChange={onLlmChange} />
       <Benchmark samples={samples} />
@@ -86,29 +96,32 @@ function Diagnostics({ accounts, courseConfigs, onLlmChange }) {
   );
 }
 
-function Accounts({ me, accounts, courseConfigs, update, onReset, onGradeChanges, onEnroll, onUnenroll }) {
+function Accounts({ me, accounts, courseConfigs, inDatabase, onCreateAccount, onUpdateAccount, onReset, onGradeChanges, onEnroll, onUnenroll }) {
   const [roleFilter, setRoleFilter] = useState("all");
   const [search, setSearch] = useState("");
   const [selectedId, setSelectedId] = useState(null);
   const [creating, setCreating] = useState(false);
   const [flash, setFlash] = useState(null);
   const detailRef = useRef(null);
-  const note = (msg, err = false) => { setFlash({ msg, err }); setTimeout(() => setFlash(null), 3500); };
+  const note = (msg, err = false) => { setFlash({ msg, err }); setTimeout(() => setFlash(null), err ? 8000 : 3500); };
+  /** Wait for the store, then show either its message or ours. Returns true when it was saved. */
+  const done = async (result, message) => {
+    const r = await result;
+    if (r.error) note(r.error, true);
+    else if (message) note(typeof message === "function" ? message(r) : message);
+    return !r.error;
+  };
 
   const shown = useMemo(() => accounts.filter((u) => (roleFilter === "all" || u.role === roleFilter) && (!search || [u.id, u.username, u.email, u.name].some((f) => f.toLowerCase().includes(search.toLowerCase())))), [accounts, roleFilter, search]);
   const selected = accounts.find((u) => u.id === selectedId) || null;
   const counts = accounts.reduce((a, u) => ((a[u.role] = (a[u.role] || 0) + 1), a), {});
-  const patch = (id, fn, what) => {
-    update(accounts.map((u) => (u.id === id ? fn(u) : u)));
-    if (what) log.info("accounts", `${what}`, { account: id, by: me.id });
-  };
 
   return (
     <>
       <div className="section-title">
-        <div><h2>Accounts</h2><p className="muted small">{counts.student || 0} students · {counts.instructor || 0} instructors · {counts.admin || 0} admin{counts.admin === 1 ? "" : "s"}. In production this directory comes from the student records system; here it is stored on this device.</p></div>
+        <div><h2>Accounts</h2><p className="muted small">{counts.student || 0} students · {counts.instructor || 0} instructors · {counts.admin || 0} admin{counts.admin === 1 ? "" : "s"}. In production this directory comes from the student records system; here it is stored {inDatabase ? "in the MySQL database" : "on this device"}.</p></div>
         <div style={{ display: "flex", gap: 8 }}>
-          <button className="btn ghost sm" onClick={() => { if (confirm("Reset all accounts and marks to the demo seed? Changes made on this device are lost (the change history is kept).")) { onReset(); setSelectedId(null); note("Accounts reset to the seed."); } }}>Reset accounts</button>
+          <button className="btn ghost sm" onClick={() => { if (confirm(`Reset all accounts and marks to the demo seed? Changes made ${inDatabase ? "in the database" : "on this device"} are lost (the change history is kept).`)) { setSelectedId(null); done(onReset(), "Accounts reset to the seed."); } }}>Reset accounts</button>
           <button className="btn primary" onClick={() => { setCreating(true); setSelectedId(null); revealOnNarrow(detailRef.current); }}>+ New account</button>
         </div>
       </div>
@@ -138,8 +151,8 @@ function Accounts({ me, accounts, courseConfigs, update, onReset, onGradeChanges
         </div>
         <div ref={detailRef} className="reveal-target">
           {creating && <NewAccount accounts={accounts} onCancel={() => setCreating(false)} note={note}
-            onCreate={(u) => { update([...accounts, u]); log.info("accounts", `Account created (${u.role})`, { account: u.id, by: me.id }); setCreating(false); setSelectedId(u.id); note(`Created ${u.name}.`); }} />}
-          {selected && !creating && <AccountDetail key={selected.id} user={selected} me={me} accounts={accounts} courseConfigs={courseConfigs} patch={patch} note={note} onClose={() => setSelectedId(null)}
+            onCreate={async (u) => { if (await done(onCreateAccount(u), `Created ${u.name}.`)) { setCreating(false); setSelectedId(u.id); } }} />}
+          {selected && !creating && <AccountDetail key={selected.id} user={selected} me={me} accounts={accounts} courseConfigs={courseConfigs} onUpdate={onUpdateAccount} done={done} note={note} onClose={() => setSelectedId(null)}
             onGradeChanges={onGradeChanges} onEnroll={onEnroll} onUnenroll={onUnenroll} />}
           {!selected && !creating && <div className="empty" style={{ padding: 28 }}>Select an account to edit it, or create a new one.</div>}
         </div>
@@ -155,10 +168,7 @@ function NewAccount({ accounts, onCancel, onCreate, note }) {
     e.preventDefault();
     const err = validateNewAccount(accounts, f);
     if (err) return note(err, true);
-    const u = { id: f.id.trim(), username: f.username.trim(), email: f.email.trim(), name: f.name.trim(), role: f.role, password: f.password, active: true };
-    if (f.role === "student") Object.assign(u, { program: f.program, enrollments: {}, transcript: {}, unassessed: [] });
-    if (f.role === "instructor") u.teaching = [];
-    onCreate(u);
+    onCreate({ id: f.id.trim(), username: f.username.trim(), email: f.email.trim(), name: f.name.trim(), role: f.role, password: f.password, ...(f.role === "student" ? { program: f.program } : {}) });
   }
   return (
     <section className="card settings">
@@ -215,7 +225,7 @@ function EnrollmentEditor({ student, code, config, onSave, onCancel }) {
   );
 }
 
-function AccountDetail({ user: u, me, accounts, courseConfigs, patch, note, onClose, onGradeChanges, onEnroll, onUnenroll }) {
+function AccountDetail({ user: u, me, accounts, courseConfigs, onUpdate, done, note, onClose, onGradeChanges, onEnroll, onUnenroll }) {
   const [f, setF] = useState({ name: u.name, username: u.username, email: u.email, program: u.program || "" });
   const [pw, setPw] = useState("");
   const [editing, setEditing] = useState(null);
@@ -226,13 +236,10 @@ function AccountDetail({ user: u, me, accounts, courseConfigs, patch, note, onCl
   const enrolled = Object.keys(u.enrollments || {});
 
   function saveDetails() {
-    if (!USERNAME_RE.test(f.username)) return note("Username must be 3-32 letters, digits, dot, dash or underscore.", true);
-    if (!EMAIL_RE.test(f.email)) return note("Email address is not valid.", true);
-    if (f.name.trim().length < 2) return note("Name is required.", true);
-    const low = (s) => s.toLowerCase();
-    if (accounts.some((a) => a.id !== u.id && (low(a.username) === low(f.username) || low(a.email) === low(f.email)))) return note("Another account already uses this username or email.", true);
-    patch(u.id, (x) => ({ ...x, name: f.name.trim(), username: f.username.trim(), email: f.email.trim(), program: u.role === "student" ? f.program : x.program }), "Account details updated");
-    note("Saved.");
+    const details = { name: f.name.trim(), username: f.username.trim(), email: f.email.trim(), ...(u.role === "student" ? { program: f.program.trim() } : {}) };
+    const error = validateAccountDetails(accounts, { id: u.id, ...details });
+    if (error) return note(error, true);
+    done(onUpdate(u.id, details, "Account details updated"), "Saved.");
   }
   const marksLine = (code) => {
     const e = u.enrollments[code];
@@ -253,8 +260,8 @@ function AccountDetail({ user: u, me, accounts, courseConfigs, patch, note, onCl
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
           <button className="btn primary" disabled={!dirty} onClick={saveDetails}>Save details</button>
           {u.active
-            ? <button className="btn" disabled={isMe} title={isMe ? "You cannot deactivate yourself" : ""} onClick={() => confirm(`Deactivate ${u.name}? They will be unable to sign in.`) && (patch(u.id, (x) => ({ ...x, active: false }), "Account deactivated"), note("Account deactivated."))}>Deactivate</button>
-            : <button className="btn" onClick={() => (patch(u.id, (x) => ({ ...x, active: true }), "Account reactivated"), note("Account reactivated."))}>Reactivate</button>}
+            ? <button className="btn" disabled={isMe} title={isMe ? "You cannot deactivate yourself" : ""} onClick={() => confirm(`Deactivate ${u.name}? They will be unable to sign in.`) && done(onUpdate(u.id, { active: false }, "Account deactivated"), "Account deactivated.")}>Deactivate</button>
+            : <button className="btn" onClick={() => done(onUpdate(u.id, { active: true }, "Account reactivated"), "Account reactivated.")}>Reactivate</button>}
         </div>
       </div>
 
@@ -262,7 +269,7 @@ function AccountDetail({ user: u, me, accounts, courseConfigs, patch, note, onCl
         <h3>Reset password</h3>
         <div style={{ display: "flex", gap: 8, marginTop: 8 }}>
           <input type="text" placeholder="New password (8+ characters)" value={pw} onChange={(e) => setPw(e.target.value)} style={{ flex: 1 }} autoComplete="off" />
-          <button className="btn" disabled={pw.length < 8} onClick={() => { patch(u.id, (x) => ({ ...x, password: pw }), "Password reset by the registrar"); setPw(""); note("Password reset."); }}>Reset</button>
+          <button className="btn" disabled={pw.length < 8} onClick={async () => { if (await done(onUpdate(u.id, { password: pw }, "Password reset by the registrar"), "Password reset.")) setPw(""); }}>Reset</button>
         </div>
       </div>
 
@@ -276,18 +283,18 @@ function AccountDetail({ user: u, me, accounts, courseConfigs, patch, note, onCl
                 <span><strong className="mono">{code}</strong> {courseName(code)}<div className="muted small">{marksLine(code)}</div></span>
                 <span style={{ display: "flex", gap: 6 }}>
                   <button className="btn ghost sm" onClick={() => setEditing(editing === code ? null : code)}>{editing === code ? "Close" : "Edit marks"}</button>
-                  <button className="btn ghost sm" onClick={() => { if (confirm(`Remove ${u.name} from ${code}? Their marks in this course are deleted (the change history keeps a record).`)) { onUnenroll(u.id, code); note(`Removed from ${code}.`); } }}>Remove</button>
+                  <button className="btn ghost sm" onClick={() => { if (confirm(`Remove ${u.name} from ${code}? Their marks in this course are deleted (the change history keeps a record).`)) done(onUnenroll(u.id, code), `Removed from ${code}.`); }}>Remove</button>
                 </span>
               </div>
               {editing === code && courseConfigs[code] && (
                 <EnrollmentEditor student={u} code={code} config={courseConfigs[code]} onCancel={() => setEditing(null)}
-                  onSave={(changes, reason) => { const n = onGradeChanges(code, changes.map((c) => ({ ...c, studentId: u.id })), reason); setEditing(null); note(`Saved ${n} change${n === 1 ? "" : "s"} in ${code}.`); }} />
+                  onSave={async (changes, reason) => { if (await done(onGradeChanges(code, changes.map((c) => ({ ...c, studentId: u.id })), reason), (r) => `Saved ${r.changed} change${r.changed === 1 ? "" : "s"} in ${code}.`)) setEditing(null); }} />
               )}
             </div>
           ))}
           <div className="actions" style={{ marginTop: 10 }}>
             <CourseSelect value={adding} onChange={setAdding} exclude={enrolled} placeholder="— add a graded course —" />
-            <button className="btn sm" disabled={!adding} onClick={() => { onEnroll(u.id, adding); note(`Enrolled in ${adding}.`); setAdding(""); }}>Enroll</button>
+            <button className="btn sm" disabled={!adding} onClick={async () => { if (await done(onEnroll(u.id, adding), `Enrolled in ${adding}.`)) setAdding(""); }}>Enroll</button>
           </div>
           {(u.unassessed || []).length > 0 && <p className="muted small" style={{ marginTop: 8 }}>Also taking (no prediction): {u.unassessed.map((c) => `${c} ${courseName(c)}`).join(", ")}.</p>}
           {transcript.length > 0 && (
@@ -309,7 +316,7 @@ function AccountDetail({ user: u, me, accounts, courseConfigs, patch, note, onCl
                 {ASSESSED_COURSES.filter((c) => c.level === l).map((c) => (
                   <label key={c.code} className="toggle" style={{ color: "var(--text)" }}>
                     <input type="checkbox" checked={(u.teaching || []).includes(c.code)}
-                      onChange={(e) => { patch(u.id, (x) => ({ ...x, teaching: e.target.checked ? [...(x.teaching || []), c.code] : (x.teaching || []).filter((t) => t !== c.code) }), `Teaching ${e.target.checked ? "added" : "removed"}: ${c.code}`); }} />
+                      onChange={(e) => { const now = u.teaching || []; done(onUpdate(u.id, { teaching: e.target.checked ? [...now, c.code] : now.filter((t) => t !== c.code) }, `Teaching ${e.target.checked ? "added" : "removed"}: ${c.code}`)); }} />
                     <span className="mono">{c.code}</span> {c.name}
                   </label>
                 ))}

@@ -13,7 +13,9 @@
 const env = (typeof import.meta !== "undefined" && import.meta.env) || {};
 
 // Version 1.0 was developed and tested under the working number 0.7 (builds 0.7.0 to 0.7.2).
-export const APP_VERSION = "1.0.0";
+// 1.1.0 (January 2027, after the committee's review): MySQL with a small server, real student records,
+// marks from Moodle, attendance from the university portal's file, and a check of the AI model's numbers.
+export const APP_VERSION = "1.1.0";
 // Version of the demo data and default grading schemes. When it changes, the
 // saved demo accounts, schemes and change history are reset once at start-up
 // (0.7.1: the department's final-exam marks: PHYS 102, COMP 470, COMP 444 out
