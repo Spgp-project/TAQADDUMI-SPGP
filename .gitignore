@@ -3,3 +3,6 @@ dist
 .env
 .env.local
 tests/system/output
+logs
+ai-check
+tests/system/output-server
