@@ -6,6 +6,7 @@
 //
 // Needs Playwright with Chromium (not installed by `npm install`, to keep the
 // project light):  npm i -D playwright  &&  npx playwright install chromium
+// Another Chrome can be used with the variable SPGP_BROWSER (path of its program).
 //
 // Drives dist/index.html like a person would: signs in as each role, edits
 // marks, changes a grading scheme, injects faults, and checks the results.
@@ -34,7 +35,7 @@ function check(name, ok, detail = "") {
 }
 const t0 = Date.now();
 
-const browser = await chromium.launch();
+const browser = await chromium.launch(process.env.SPGP_BROWSER ? { executablePath: process.env.SPGP_BROWSER } : {});
 const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2 });
 const page = await context.newPage();
 const consoleErrors = [];
