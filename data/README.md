@@ -22,7 +22,9 @@ then add up to 100. The marks themselves are as published.
 **Repeat it.** Download the two files from Zenodo and run
 `python data/prepare_records.py <daffodil.csv> <nebraska.xlsx>` (needs `pandas` and `openpyxl`). The script checks the
 MD5 sums, prints how many records it leaves out and why, and writes the same module again.
-`npm run evaluate` prints the results of the test.
+`npm run evaluate` prints the results of the test. To compare the engine with trained models on the same records, run
+`npm run evaluate -- --csv results.csv` and then `python data/compare_models.py results.csv` (needs `pandas` and
+`scikit-learn`; about a minute).
 
 The MIT licence of this project covers its code. The records stay under CC BY 4.0: whoever uses them must name the
 authors above.

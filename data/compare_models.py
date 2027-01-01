@@ -7,8 +7,9 @@ Compares SPGP's fuzzy engine with trained classifiers on the real student record
 
 Logistic regression and Random Forest get the same inputs as the engine: the marks known before the final exam
 (as one percentage), or these marks and the absence. They are trained and tested on different students: five folds,
-repeated ten times with other folds. The confidence intervals come from 10,000 bootstrap samples of students, because
-a student can have several records.
+repeated ten times with other folds. In the same way, the engine's three cut-offs (55, 70 and 85) are fitted to one
+group of students and tested on the others. The confidence intervals come from 10,000 bootstrap samples of students,
+because a student can have several records.
 
 Needs pandas and scikit-learn:  pip install pandas scikit-learn
 """
@@ -28,6 +29,23 @@ MODELS = {
     "Random Forest": lambda seed: RandomForestClassifier(n_estimators=300, min_samples_leaf=5, random_state=seed),
 }
 INPUTS = {"marks": ["standing"], "marks and absence": ["standing", "absence"]}
+BANDS, CUTOFFS = ["Fail", "Low", "Moderate", "High"], [55, 70, 85]
+GRID = np.arange(0, 100.5, 0.5)
+
+
+class TunedCutoffs:
+    """The engine with marks alone puts a standing into a band by three cut-offs. This moves them to fit the training
+    students best; of equally good places, the one nearest to SPGP's own cut-off is taken."""
+
+    def fit(self, x, y):
+        below = {b: np.array([(x[y == b, 0] < c).sum() for c in GRID]) for b in BANDS}
+        gain = [below[a] - below[b] - 1e-4 * np.abs(GRID - c) for a, b, c in zip(BANDS, BANDS[1:], CUTOFFS)]
+        best = max(((gain[0][: m + 1].max() + gain[1][m] + gain[2][m:].max(), m) for m in range(len(GRID))))[1]
+        self.cutoffs = [GRID[gain[0][: best + 1].argmax()], GRID[best], GRID[best + gain[2][best:].argmax()]]
+        return self
+
+    def predict(self, x):
+        return np.array(BANDS)[np.searchsorted(self.cutoffs, x[:, 0], side="right")]
 
 
 def cross_validate(d, columns, model):
@@ -59,6 +77,11 @@ def show(values):
     return f"({lo:.1f} to {hi:.1f})"
 
 
+def share(value):
+    """A percentage with one decimal; 81.25 becomes 81.3, as on SPGP's page."""
+    return f"{np.floor(1000 * value + 0.5) / 10:5.1f}%"
+
+
 def main():
     if len(sys.argv) < 2:
         sys.exit(__doc__)
@@ -70,14 +93,16 @@ def main():
         engine = {"marks": (d.engine_marks == d.real).to_numpy(float), "marks and absence": (d.engine_rule == d.real).to_numpy(float)}
         for inputs, columns in INPUTS.items():
             e = engine[inputs]
-            print(f"  {'Fuzzy engine':20s} {inputs:18s} {100 * e.mean():5.1f}% {show(interval(w, e))}")
+            print(f"  {'Fuzzy engine':20s} {inputs:18s} {share(e.mean())} {show(interval(w, e))}")
             for model, make in MODELS.items():
                 c = cross_validate(d, columns, make)
-                print(f"  {model:20s} {inputs:18s} {100 * c.mean():5.1f}%   {100 * (c - e).mean():+.1f} points against the engine {show(interval(w, c - e))}")
+                print(f"  {model:20s} {inputs:18s} {share(c.mean())}   {100 * (c - e).mean():+.1f} points against the engine {show(interval(w, c - e))}")
+        c = cross_validate(d, ["standing"], lambda seed: TunedCutoffs())
+        print(f"  {'Tuned cut-offs':20s} {'marks':18s} {share(c.mean())}   {100 * (c - engine['marks']).mean():+.1f} points against the engine {show(interval(w, c - engine['marks']))}; fitted to all students: {', '.join(f'{c:g}' for c in TunedCutoffs().fit(d[['standing']].to_numpy(float), d.real.to_numpy()).cutoffs)}")
         for inputs, column in {"marks": "certainty_marks", "marks and absence": "certainty_rule"}.items():
             e, sure = engine[inputs], (d[column] >= SURE).to_numpy()
             gap = interval(w, e, sure) - interval(w, e, ~sure)
-            print(f"  Certainty {SURE:.2f} or more, {inputs}: {int(e[sure].sum())} of {sure.sum()} = {100 * e[sure].mean():.1f}% right; below: {int(e[~sure].sum())} of {(~sure).sum()} = {100 * e[~sure].mean():.1f}%; difference {100 * (e[sure].mean() - e[~sure].mean()):.1f} points {show(gap)}")
+            print(f"  Certainty {SURE:.2f} or more, {inputs}: {int(e[sure].sum())} of {sure.sum()} = {share(e[sure].mean()).strip()} right; below: {int(e[~sure].sum())} of {(~sure).sum()} = {share(e[~sure].mean()).strip()}; difference {100 * (e[sure].mean() - e[~sure].mean()):.1f} points {show(gap)}")
 
 
 if __name__ == "__main__":

@@ -300,7 +300,8 @@ server/
   records.js                the real records in their own tables
   moodle.js, moodleSync.js  Moodle's web service (four functions); matching and preview
   settings.js, serverLog.js .env; log file
-data/                       where the real records come from, and the script that prepared them
+data/                       where the real records come from, the script that prepared them, and the
+                            comparison with trained models (compare_models.py)
 scripts/                    check-ai.mjs and numbers.mjs (AI check), evaluate.mjs (real records)
 tests/                      15 unit-test files (134 tests); server/ (26 tests, Moodle test site);
                             system/browser.mjs (56 checks), system/server.mjs (46 checks)
