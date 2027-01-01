@@ -156,6 +156,23 @@ export function predict(input, courseConfig) {
   };
 }
 
+/** The band that a score of 0-100 lies in, with the course's cut-offs. */
+export const scoreBand = (score, t) => (score >= t.high ? "High" : score >= t.moderate ? "Moderate" : score >= t.low ? "Low" : "Fail");
+
+/**
+ * The score and the category answer two questions, so near a border they can fall in different bands.
+ * Returns a sentence that explains it, or null when they agree.
+ */
+export function scoreNote(prediction, t) {
+  const band = scoreBand(prediction.score, t);
+  if (band === prediction.category) return null;
+  const fz = prediction.fuzzy;
+  const start = `The score ${prediction.score} lies in the ${band} band, but the category is ${prediction.category}.`;
+  if (fz.fuzzyCategory !== prediction.category) return `${start} Rule R8 lowered the category from ${fz.fuzzyCategory} because three or more risk factors are open; it does not change the score.`;
+  const pull = fz.runnerUp ? ` and ${fz.runnerUp.category} (${fz.runnerUp.degree}) pulls it towards its own band` : "";
+  return `${start} The category is the strongest set (${fz.fuzzyCategory}, ${fz.certainty}); the score is the centre of all sets together${pull}. Near a border the two can differ. The category counts.`;
+}
+
 /** Never throws: a broken record is logged and shown as "no prediction" instead of crashing a view. */
 export function safePredict(input, courseConfig, context = {}) {
   try {

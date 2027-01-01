@@ -242,6 +242,16 @@ export function authenticate(accounts, identifier, password) {
   return { user };
 }
 
+/** Checks for the details the registrar can edit later (also used for a new account). */
+export function validateAccountDetails(accounts, u) {
+  if (!USERNAME_RE.test(u.username || "")) return "Username must be 3-32 letters, digits, dot, dash or underscore.";
+  if (!EMAIL_RE.test(u.email || "")) return "Email address is not valid.";
+  if (!u.name || u.name.trim().length < 2) return "Name is required.";
+  const low = (s) => String(s).toLowerCase();
+  if (accounts.some((a) => a.id !== u.id && (low(a.username) === low(u.username) || low(a.email) === low(u.email)))) return "Another account already uses this username or email.";
+  return null;
+}
+
 export function validateNewAccount(accounts, u) {
   if (!["student", "instructor", "admin"].includes(u.role)) return "Role must be student, instructor or admin.";
   if (!ID_RE.test(u.id || "")) return "ID must be 3-20 letters, digits or dashes.";

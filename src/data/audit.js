@@ -62,7 +62,7 @@ export function describeAudit(e) {
     case "mark":
       return `${e.itemName}: ${fmtRaw(e.from, e.max)} → ${fmtRaw(e.to, e.max)}${e.note ? ` (${e.note})` : ""}`;
     case "attendance":
-      return `Attendance: ${e.from ?? "—"}% → ${e.to ?? "—"}%`;
+      return `Attendance: ${e.from ?? "—"}% → ${e.to ?? "—"}%${e.note ? ` (${e.note})` : ""}`;
     case "bulk":
       return `${e.itemName}: ${fmtRaw(e.from, e.max)} → ${fmtRaw(e.to, e.max)} (bulk ${e.note || "adjust"})`;
     default:
